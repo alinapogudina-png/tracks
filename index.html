@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Редактор аудиоплеера для Genially</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Roboto+Mono&display=swap');
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #1a1a2e;
+            color: #e0e0e0;
+            display: flex;
+            padding: 20px;
+            gap: 30px;
+            height: 100vh;
+            margin: 0;
+            box-sizing: border-box;
+        }
+        .editor-panel, .preview-panel {
+            background-color: #16213e;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .editor-panel {
+            width: 40%;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        .preview-panel {
+            width: 60%;
+            display: flex;
+            flex-direction: column;
+        }
+        h1, h2 {
+            color: #00c6ff;
+            text-shadow: 0 0 5px #00c6ff;
+            margin-top: 0;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        input[type="url"], input[type="text"], select {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #535c91;
+            background-color: #0f3460;
+            color: #e0e0e0;
+            box-sizing: border-box;
+        }
+        input[type="color"] {
+            padding: 0;
+            border: none;
+            width: 50px;
+            height: 30px;
+            vertical-align: middle;
+            margin-left: 10px;
+            border-radius: 5px;
+        }
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+        }
+        #previewFrame {
+            width: 100%;
+            height: 100%;
+            border: 1px solid #535c91;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+        }
+        button {
+            background: linear-gradient(90deg, #00c6ff, #0072ff);
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 198, 255, 0.4);
+        }
+        #generated-code {
+            width: 100%;
+            height: 100px;
+            margin-top: 15px;
+            font-family: 'Roboto Mono', monospace;
+            background-color: #0f3460;
+            color: #a7d129;
+            border: 1px solid #535c91;
+            border-radius: 8px;
+            padding: 10px;
+            resize: vertical;
+        }
+        #copyBtn {
+            margin-top: 10px;
+            background: #e94560;
+        }
+        #copyBtn:hover {
+             box-shadow: 0 4px 15px rgba(233, 69, 96, 0.4);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="editor-panel">
+        <h1>Редактор аудиоплеера</h1>
+        
+        <div class="form-group">
+            <label for="githubUrl">Ссылка на папку с треками на GitHub</label>
+            <input type="url" id="githubUrl" placeholder="https://github.com/user/repo/tree/main/music-folder" value="https://github.com/anars/blank-audio/tree/master/playlist-1">
+            <small>Только .mp3 файлы. Убедитесь, что репозиторий публичный.</small>
+        </div>
+
+        <div class="form-group">
+            <label for="coverUrl">Ссылка на обложку плеера</label>
+            <input type="url" id="coverUrl" placeholder="https://example.com/cover.jpg" value="https://i1.sndcdn.com/artworks-IrhmhgToaOhb-0-t500x500.jpg">
+        </div>
+
+        <div class="form-group">
+            <label for="mainColor">Основной цвет плеера</label>
+            <input type="color" id="mainColor" value="#8A2BE2">
+        </div>
+        
+        <div class="form-group checkbox-group">
+            <input type="checkbox" id="neonToggle" checked>
+            <label for="neonToggle" style="margin-left: 10px; margin-bottom: 0;">Неоновая подсветка</label>
+            <input type="color" id="neonColor" value="#00FFFF">
+        </div>
+
+        <div class="form-group">
+            <label for="playerSize">Размер плеера</label>
+            <select id="playerSize">
+                <option value="compact" selected>Компактный</option>
+                <option value="full">Полный (с плейлистом)</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="playerFont">Шрифт</label>
+            <select id="playerFont">
+                <option value="Poppins" selected>Poppins</option>
+                <option value="Roboto Mono">Roboto Mono</option>
+                <option value="Arial">Arial</option>
+                <option value="Verdana">Verdana</option>
+            </select>
+        </div>
+        
+        <button id="generateBtn">Сгенерировать код</button>
+        <textarea id="generated-code" readonly placeholder="Здесь появится ваш iframe код..."></textarea>
+        <button id="copyBtn">Копировать код</button>
+
+    </div>
+
+    <div class="preview-panel">
+        <h2>Предпросмотр</h2>
+        <iframe id="previewFrame" src="" frameborder="0"></iframe>
+    </div>
+
+    <script>
+        const controls = {
+            githubUrl: document.getElementById('githubUrl'),
+            coverUrl: document.getElementById('coverUrl'),
+            mainColor: document.getElementById('mainColor'),
+            neonToggle: document.getElementById('neonToggle'),
+            neonColor: document.getElementById('neonColor'),
+            playerSize: document.getElementById('playerSize'),
+            playerFont: document.getElementById('playerFont'),
+            generateBtn: document.getElementById('generateBtn'),
+            copyBtn: document.getElementById('copyBtn'),
+            generatedCode: document.getElementById('generated-code'),
+            previewFrame: document.getElementById('previewFrame')
+        };
+
+        function updatePreview() {
+            const params = new URLSearchParams();
+            
+            // Преобразование ссылки GitHub в API-ссылку
+            let githubUrl = controls.githubUrl.value;
+            try {
+                const url = new URL(githubUrl);
+                const pathParts = url.pathname.split('/');
+                if (url.hostname === 'github.com' && pathParts.length >= 5) {
+                    const user = pathParts[1];
+                    const repo = pathParts[2];
+                    const branch = pathParts[4];
+                    const path = pathParts.slice(5).join('/');
+                    githubUrl = `https://api.github.com/repos/${user}/${repo}/contents/${path}?ref=${branch}`;
+                }
+            } catch (e) {
+                console.error("Invalid GitHub URL");
+            }
+
+            params.append('githubApiUrl', githubUrl);
+            params.append('cover', controls.coverUrl.value);
+            params.append('color', controls.mainColor.value);
+            params.append('neon', controls.neonToggle.checked);
+            params.append('neonColor', controls.neonColor.value);
+            params.append('size', controls.playerSize.value);
+            params.append('font', controls.playerFont.value);
+
+            const playerUrl = `player.html?${params.toString()}`;
+            controls.previewFrame.src = playerUrl;
+            
+            return playerUrl;
+        }
+        
+        function generateCode() {
+            const playerUrl = updatePreview();
+            const width = controls.playerSize.value === 'full' ? '800' : '500';
+            const height = controls.playerSize.value === 'full' ? '400' : '180';
+
+            const iframeCode = `<iframe src="${playerUrl}" width="${width}" height="${height}" frameborder="0" allowfullscreen="true" allow="autoplay"></iframe>`;
+            controls.generatedCode.value = iframeCode;
+        }
+
+        function copyCode() {
+            controls.generatedCode.select();
+            document.execCommand('copy');
+            alert('Код скопирован в буфер обмена!');
+        }
+
+        // Event Listeners
+        Object.values(controls).forEach(element => {
+            if (element.tagName === 'INPUT' || element.tagName === 'SELECT') {
+                element.addEventListener('input', updatePreview);
+            }
+        });
+        
+        controls.neonToggle.addEventListener('change', () => {
+             controls.neonColor.style.display = controls.neonToggle.checked ? 'inline-block' : 'none';
+             updatePreview();
+        });
+
+        controls.generateBtn.addEventListener('click', generateCode);
+        controls.copyBtn.addEventListener('click', copyCode);
+
+        // Initial load
+        updatePreview();
+    </script>
+</body>
+</html>
