@@ -94,7 +94,8 @@
         }
         #generated-code {
             width: 100%;
-            height: 100px;
+            /* Увеличил высоту */
+            height: 150px; 
             margin-top: 15px;
             font-family: 'Roboto Mono', monospace;
             background-color: #0f3460;
@@ -111,6 +112,12 @@
         #copyBtn:hover {
              box-shadow: 0 4px 15px rgba(233, 69, 96, 0.4);
         }
+        small {
+            font-size: 12px;
+            opacity: 0.7;
+            margin-top: 5px;
+            display: block;
+        }
     </style>
 </head>
 <body>
@@ -118,26 +125,33 @@
     <div class="editor-panel">
         <h1>Редактор аудиоплеера</h1>
         
+        <!-- НОВОЕ ПОЛЕ -->
+        <div class="form-group">
+            <label for="publicUrl">Публичная ссылка на player.html</label>
+            <input type="url" id="publicUrl" placeholder="https://your-user.github.io/repo-name/player.html">
+            <small>Обязательно для вставки в Genially. Загрузите файлы на хостинг и вставьте ссылку сюда.</small>
+        </div>
+
         <div class="form-group">
             <label for="githubUrl">Ссылка на папку с треками на GitHub</label>
-            <input type="url" id="githubUrl" placeholder="https://github.com/user/repo/tree/main/music-folder" value="https://github.com/anars/blank-audio/tree/master/playlist-1">
-            <small>Только .mp3 файлы. Убедитесь, что репозиторий публичный.</small>
+            <input type="url" id="githubUrl" placeholder="https://github.com/user/repo/tree/main/music-folder" value="https://github.com/AlinaPogudina-png/tracks/tree/main">
+            <small>Пример: https://github.com/user/repo/tree/main/folder. Репозиторий должен быть публичным.</small>
         </div>
 
         <div class="form-group">
             <label for="coverUrl">Ссылка на обложку плеера</label>
-            <input type="url" id="coverUrl" placeholder="https://example.com/cover.jpg" value="https://i1.sndcdn.com/artworks-IrhmhgToaOhb-0-t500x500.jpg">
+            <input type="url" id="coverUrl" placeholder="https://example.com/cover.jpg" value="https://i.postimg.cc/yxdYB3WT/Untitled-design3.png">
         </div>
 
         <div class="form-group">
             <label for="mainColor">Основной цвет плеера</label>
-            <input type="color" id="mainColor" value="#8A2BE2">
+            <input type="color" id="mainColor" value="#9933FF">
         </div>
         
         <div class="form-group checkbox-group">
             <input type="checkbox" id="neonToggle" checked>
             <label for="neonToggle" style="margin-left: 10px; margin-bottom: 0;">Неоновая подсветка</label>
-            <input type="color" id="neonColor" value="#00FFFF">
+            <input type="color" id="neonColor" value="#FF00FF">
         </div>
 
         <div class="form-group">
@@ -150,11 +164,20 @@
 
         <div class="form-group">
             <label for="playerFont">Шрифт</label>
+            <!-- ДОБАВИЛ ШРИФТЫ -->
             <select id="playerFont">
-                <option value="Poppins" selected>Poppins</option>
+                <option value="Poppins">Poppins</option>
                 <option value="Roboto Mono">Roboto Mono</option>
+                <option value="Verdana" selected>Verdana</option>
                 <option value="Arial">Arial</option>
-                <option value="Verdana">Verdana</option>
+                <option value="Montserrat">Montserrat</option>
+                <option value="Lato">Lato</option>
+                <option value="Oswald">Oswald</option>
+                <option value="Nunito">Nunito</option>
+                <option value="Playfair Display">Playfair Display</option>
+                <option value="Merriweather">Merriweather</option>
+                <option value="Caveat">Caveat (рукописный)</option>
+                <option value="Press Start 2P">Press Start 2P (пиксельный)</option>
             </select>
         </div>
         
@@ -171,6 +194,7 @@
 
     <script>
         const controls = {
+            publicUrl: document.getElementById('publicUrl'), // Новое поле
             githubUrl: document.getElementById('githubUrl'),
             coverUrl: document.getElementById('coverUrl'),
             mainColor: document.getElementById('mainColor'),
@@ -187,22 +211,28 @@
         function updatePreview() {
             const params = new URLSearchParams();
             
-            // Преобразование ссылки GitHub в API-ссылку
             let githubUrl = controls.githubUrl.value;
             try {
-                const url = new URL(githubUrl);
-                const pathParts = url.pathname.split('/');
-                if (url.hostname === 'github.com' && pathParts.length >= 5) {
-                    const user = pathParts[1];
-                    const repo = pathParts[2];
-                    const branch = pathParts[4];
-                    const path = pathParts.slice(5).join('/');
-                    githubUrl = `https://api.github.com/repos/${user}/${repo}/contents/${path}?ref=${branch}`;
+                // Преобразуем обычную ссылку github.com в API-ссылку
+                if (githubUrl.includes('github.com')) {
+                    const url = new URL(githubUrl);
+                    const pathParts = url.pathname.split('/').filter(p => p); // filter(p=>p) убирает пустые элементы
+                    if (pathParts.length >= 4 && pathParts[2] === 'tree') {
+                         const user = pathParts[0];
+                         const repo = pathParts[1];
+                         const branch = pathParts[3];
+                         const path = pathParts.slice(4).join('/');
+                         githubUrl = `https://api.github.com/repos/${user}/${repo}/contents/${path}?ref=${branch}`;
+                    } else if (pathParts.length >= 2) { // Если ссылка просто на репозиторий без папки
+                         const user = pathParts[0];
+                         const repo = pathParts[1];
+                         githubUrl = `https://api.github.com/repos/${user}/${repo}/contents/`;
+                    }
                 }
             } catch (e) {
-                console.error("Invalid GitHub URL");
+                console.error("Invalid GitHub URL format:", e);
             }
-
+            
             params.append('githubApiUrl', githubUrl);
             params.append('cover', controls.coverUrl.value);
             params.append('color', controls.mainColor.value);
@@ -211,25 +241,38 @@
             params.append('size', controls.playerSize.value);
             params.append('font', controls.playerFont.value);
 
-            const playerUrl = `player.html?${params.toString()}`;
-            controls.previewFrame.src = playerUrl;
-            
-            return playerUrl;
+            // Для предпросмотра используем локальный файл
+            const previewUrl = `player.html?${params.toString()}`;
+            if (controls.previewFrame.src !== previewUrl) {
+                 controls.previewFrame.src = previewUrl;
+            }
+            return params.toString();
         }
         
         function generateCode() {
-            const playerUrl = updatePreview();
+            const paramsString = updatePreview();
+            const baseUrl = controls.publicUrl.value;
+
+            if (!baseUrl) {
+                alert('Пожалуйста, укажите "Публичную ссылку на player.html", чтобы сгенерировать код для Genially.');
+                controls.generatedCode.value = "Ошибка: не указана публичная ссылка на player.html";
+                return;
+            }
+            
+            const playerUrl = `${baseUrl}?${paramsString}`;
             const width = controls.playerSize.value === 'full' ? '800' : '500';
             const height = controls.playerSize.value === 'full' ? '400' : '180';
 
-            const iframeCode = `<iframe src="${playerUrl}" width="${width}" height="${height}" frameborder="0" allowfullscreen="true" allow="autoplay"></iframe>`;
+            const iframeCode = `<iframe src="${playerUrl}" width="${width}" height="${height}" frameborder="0" allowfullscreen="true" allow="autoplay" style="border-radius: 20px;"></iframe>`;
             controls.generatedCode.value = iframeCode;
         }
 
         function copyCode() {
-            controls.generatedCode.select();
-            document.execCommand('copy');
-            alert('Код скопирован в буфер обмена!');
+            if (controls.generatedCode.value) {
+                controls.generatedCode.select();
+                document.execCommand('copy');
+                alert('Код скопирован в буфер обмена!');
+            }
         }
 
         // Event Listeners
