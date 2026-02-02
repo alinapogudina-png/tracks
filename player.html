@@ -11,10 +11,11 @@
             --neon-color: #00FFFF;
             --font-family: 'Poppins', sans-serif;
         }
-        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Roboto+Mono&display=swap');
+        /* ДОБАВИЛ НОВЫЕ ШРИФТЫ */
+        @import url('https://fonts.googleapis.com/css2?family=Caveat&family=Lato&family=Merriweather&family=Montserrat&family=Nunito&family=Oswald&family=Playfair+Display&family=Poppins:wght@400;500;600&family=Press+Start+2P&family=Roboto+Mono&display=swap');
 
         body {
-            font-family: var(--font-family);
+            font-family: var(--font-family), sans-serif;
             background-color: transparent;
             margin: 0;
             padding: 0;
@@ -35,6 +36,7 @@
             border: 1px solid rgba(255, 255, 255, 0.1);
             transition: all 0.4s ease;
             position: relative;
+            color: #fff;
         }
 
         .player-container.neon {
@@ -55,6 +57,7 @@
         .main-view {
             display: flex;
             width: 100%;
+            gap: 20px;
         }
 
         .album-art {
@@ -62,7 +65,7 @@
             height: 140px;
             border-radius: 15px;
             object-fit: cover;
-            margin-right: 20px;
+            flex-shrink: 0;
             box-shadow: 0 4px 20px rgba(0,0,0,0.3);
         }
 
@@ -71,16 +74,21 @@
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            color: #fff;
+            min-width: 0;
         }
 
         .track-info {
             text-shadow: 0 0 5px rgba(0,0,0,0.5);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         #track-title {
             font-size: 22px;
             font-weight: 600;
             margin: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         #track-artist {
             font-size: 14px;
@@ -103,6 +111,7 @@
             border-radius: 5px;
             outline: none;
             cursor: pointer;
+            transition: opacity 0.2s;
         }
         #progress-bar::-webkit-slider-thumb {
             -webkit-appearance: none;
@@ -112,6 +121,9 @@
             background: var(--main-color);
             border-radius: 50%;
             border: 2px solid #fff;
+        }
+        #progress-bar:hover {
+            opacity: 1;
         }
 
         .player-controls {
@@ -167,7 +179,6 @@
             list-style: none;
             padding: 0;
             margin: 0;
-            color: #fff;
         }
         .playlist-item {
             padding: 8px 15px;
@@ -195,8 +206,8 @@
             <img id="album-art" src="" alt="Album Art" class="album-art">
             <div class="controls-info">
                 <div class="track-info">
-                    <p id="track-title">Track Title</p>
-                    <p id="track-artist">Artist Name</p>
+                    <p id="track-title">Loading track...</p>
+                    <p id="track-artist">Please wait</p>
                 </div>
 
                 <canvas id="visualizer"></canvas>
@@ -221,7 +232,7 @@
         </div>
     </div>
 
-    <audio id="audio-source"></audio>
+    <audio id="audio-source" crossorigin="anonymous"></audio>
 
     <script>
         // DOM Elements
@@ -263,7 +274,7 @@
         function applySettings(params) {
             const root = document.documentElement;
             root.style.setProperty('--main-color', params.get('color') || '#8A2BE2');
-            root.style.setProperty('--font-family', `"${params.get('font') || 'Poppins'}", sans-serif`);
+            root.style.setProperty('--font-family', params.get('font') || 'Poppins');
             
             if (params.get('neon') === 'true') {
                 player.classList.add('neon');
@@ -282,11 +293,14 @@
             }
             try {
                 const response = await fetch(apiUrl);
+                if (!response.ok) {
+                    throw new Error(`GitHub API error: ${response.statusText}`);
+                }
                 const data = await response.json();
                 tracklist = data
                     .filter(file => file.name.endsWith('.mp3'))
                     .map(file => ({
-                        name: file.name.replace('.mp3', ''),
+                        name: file.name.replace('.mp3', '').replace(/_/g, ' '),
                         url: file.download_url
                     }));
 
@@ -309,16 +323,17 @@
             currentTrackIndex = index;
             audio.src = tracklist[index].url;
             trackTitle.textContent = tracklist[index].name;
-            trackArtist.textContent = "GitHub Music"; // You can customize this
+            trackArtist.textContent = "Now Playing"; 
             updatePlaylistUI();
+            progressBar.value = 0;
             audio.load();
         }
         
         function playTrack() {
-            if (!visualizerInitialized) initVisualizer();
+            if (!visualizerInitialized && audio.src) initVisualizer();
             isPlaying = true;
             playPauseBtn.innerHTML = '<i class="fas fa-pause-circle"></i>';
-            audio.play();
+            audio.play().catch(e => console.error("Audio play failed:", e));
         }
         
         function pauseTrack() {
@@ -328,10 +343,12 @@
         }
 
         function togglePlayPause() {
+            if (!audio.src || tracklist.length === 0) return;
             isPlaying ? pauseTrack() : playTrack();
         }
 
         function prevTrack() {
+            if (tracklist.length === 0) return;
             if (isShuffle) {
                 playRandomTrack();
             } else {
@@ -342,6 +359,7 @@
         }
         
         function nextTrack() {
+            if (tracklist.length === 0) return;
             if (isShuffle) {
                 playRandomTrack();
             } else {
@@ -362,23 +380,24 @@
 
         function updateProgress(e) {
             const { duration, currentTime } = e.srcElement;
-            const progressPercent = (currentTime / duration) * 100;
-            progressBar.value = progressPercent;
-            
-            currentTimeEl.textContent = formatTime(currentTime);
-            if(duration) durationEl.textContent = formatTime(duration);
+            if (duration) {
+                const progressPercent = (currentTime / duration) * 100;
+                progressBar.value = progressPercent;
+                currentTimeEl.textContent = formatTime(currentTime);
+                durationEl.textContent = formatTime(duration);
+            }
         }
         
         function setProgress(e) {
-            const width = this.clientWidth;
-            const clickX = e.offsetX;
             const duration = audio.duration;
-            audio.currentTime = (clickX / width) * duration;
+            if (duration) {
+                audio.currentTime = (e.target.value / 100) * duration;
+            }
         }
 
         function handleTrackEnd() {
             if (isRepeat) {
-                loadTrack(currentTrackIndex);
+                audio.currentTime = 0;
                 playTrack();
             } else {
                 nextTrack();
@@ -406,11 +425,13 @@
                 item.classList.remove('playing');
                 if (parseInt(item.dataset.index) === currentTrackIndex) {
                     item.classList.add('playing');
+                    item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 }
             });
         }
 
         function formatTime(seconds) {
+            if (isNaN(seconds)) return '0:00';
             const minutes = Math.floor(seconds / 60);
             const secs = Math.floor(seconds % 60);
             return `${minutes}:${secs < 10 ? '0' : ''}${secs}`;
@@ -419,6 +440,7 @@
         // --- 4. Visualizer Logic ---
         function initVisualizer() {
             try {
+                if (audioCtx) return; // Инициализировать только один раз
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
                 analyser = audioCtx.createAnalyser();
                 source = audioCtx.createMediaElementSource(audio);
@@ -432,7 +454,7 @@
                 visualizerInitialized = true;
                 draw();
             } catch (e) {
-                console.error("Web Audio API is not supported in this browser or failed to initialize.", e);
+                console.error("Web Audio API is not supported or failed to initialize.", e);
             }
         }
 
@@ -455,10 +477,8 @@
 
             for (let i = 0; i < bufferLength; i++) {
                 barHeight = dataArray[i] / 2;
-                
                 canvasCtx.fillStyle = mainColor;
                 canvasCtx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);
-                
                 x += barWidth + 1;
             }
         }
@@ -469,10 +489,7 @@
         nextBtn.addEventListener('click', nextTrack);
         audio.addEventListener('timeupdate', updateProgress);
         audio.addEventListener('ended', handleTrackEnd);
-        progressBar.addEventListener('input', (e) => {
-            const duration = audio.duration;
-            audio.currentTime = (e.target.value / 100) * duration;
-        });
+        progressBar.addEventListener('input', setProgress);
 
         shuffleBtn.addEventListener('click', () => {
             isShuffle = !isShuffle;
@@ -487,4 +504,3 @@
     </script>
 </body>
 </html>
-
